@@ -1,0 +1,15 @@
+# Build output
+build/
+tests/build/
+*.elf
+*.bin
+*.map
+*.o
+*.obj
+*.d
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
+.DS_Store

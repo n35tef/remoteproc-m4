@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/*
+ * Optional: reserve PE9 (40-pin header pin 37) for the Cortex-M4 on the
+ * Seeed Odyssey-STM32MP157C.
+ *
+ * NOT REQUIRED for the firmware to work. PE9 is not claimed by any enabled node
+ * in the stock Odyssey device tree, so the M4 can already drive it. This overlay
+ * is purely defensive: it stops a future driver, or someone poking
+ * /sys/class/gpio, from grabbing the pin out from under the coprocessor.
+ *
+ * How the reservation works: "RSVD" is a pinctrl-stm32 marker, not a hardware
+ * setting. stm32_pmx_set_mux() returns early for it without touching
+ * MODER/OTYPER/PUPDR/AFR:
+ *
+ *     if (function == STM32_PIN_RSVD) {
+ *             dev_dbg(pctl->dev, "Reserved pins, skipping HW update.\n");
+ *             return 0;
+ *     }
+ *
+ * So Linux marks the pin as taken and configures nothing; the M4 programs the
+ * pad itself. That is exactly what this firmware's gpio.c does.
+ *
+ * This overlay deliberately does NOT touch the "led" node. The on-SoM PG3
+ * heartbeat LED stays with Linux and keeps blinking, which doubles as an
+ * independent "the A7 is still alive" indicator while the M4 drives its own LED.
+ *
+ * Build:
+ *     dtc -@ -I dts -O dtb -o stm32mp157c-odyssey-m4-pe9.dtbo \
+ *         stm32mp157c-odyssey-m4-pe9.dtso
+ *
+ * Apply either with a device tree overlay loader, or by folding the two nodes
+ * below into your board .dts and rebuilding it.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/pinctrl/stm32-pinfunc.h>
+
+&pinctrl {
+	m4_gpio_pe9_pins_a: m4-gpio-pe9-0 {
+		pins {
+			pinmux = <STM32_PINMUX('E', 9, RSVD)>;
+		};
+	};
+};
+
+&m4_rproc {
+	pinctrl-names = "default";
+	pinctrl-0 = <&m4_gpio_pe9_pins_a>;
+};
